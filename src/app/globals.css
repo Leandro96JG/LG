@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-paper: #F7F7F5;
+  --color-paper-pressed: #ECEAE4;
+  --color-ink: #1E252E;
+  --color-ink-secondary: #505A66;
+  --color-orange: #FA5A00;
+  --color-orange-hover: #E04E00;
+  --color-vinyl: #FFFFFF;
+  --color-guide: #8C95A2;
+  --color-diecut: #D8DCE2;
+
+  --color-cmyk-c: #00AEEF;
+  --color-cmyk-m: #EC008C;
+  --color-cmyk-y: #FFF200;
+
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-mono), monospace;
+
+  --shadow-sticker: 0 8px 20px -6px rgba(30, 37, 46, 0.14), 0 2px 5px rgba(30, 37, 46, 0.06);
+  --shadow-sticker-lift: 0 18px 34px -10px rgba(30, 37, 46, 0.22), 0 4px 10px rgba(30, 37, 46, 0.08);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  background-color: #F7F7F5;
+  color: #1E252E;
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+body {
+  background-color: #F7F7F5;
+  color: #1E252E;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: #FA5A00;
+  color: #FFFFFF;
+}
+
+/* Lenis smooth scroll base rules */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+/* Cotton matte paper grain overlay */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+@media (max-width: 767px) {
+  .paper-grain {
+    display: none;
+  }
+}
+
+/* Subtle millimeter print sheet grid */
+.print-grid-subtle {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(30, 37, 46, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 37, 46, 0.032) 1px, transparent 1px);
+}
+
+/* Hide system cursor when StudioCursor is active on fine pointer devices */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html.has-studio-cursor,
+  html.has-studio-cursor * {
+    cursor: none !important;
+  }
+}
+
+/* Accessible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid #FA5A00;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
