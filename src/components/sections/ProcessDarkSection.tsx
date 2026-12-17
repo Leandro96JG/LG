@@ -12,21 +12,19 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 
 /**
  * Dark technical section (#1E252E) entered via Die-Cut Optical Expand (Apertura de Troquel ⌖)
- * with animated fine-line pipeline diagram and 3 engineering pillars.
+ * presenting the 3 core engineering pillars.
  */
 export function ProcessDarkSection() {
   const wrapperRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const diagramSvgRef = useRef<SVGSVGElement>(null);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const sheet = sheetRef.current;
     const heading = headingRef.current;
-    const diagram = diagramSvgRef.current;
-    if (!wrapper || !sheet || !heading || !diagram || reducedMotion) return;
+    if (!wrapper || !sheet || !heading || reducedMotion) return;
 
     let cancelled = false;
     let ctx: gsap.Context | null = null;
@@ -95,25 +93,6 @@ export function ProcessDarkSection() {
             });
           },
         });
-
-        // Vector technical pipeline stroke draw
-        const drawPaths = gsap.utils.toArray<SVGGeometryElement>(
-          diagram.querySelectorAll('[data-tech-draw]'),
-        );
-        drawPaths.forEach((path) => {
-          const len = path.getTotalLength();
-          gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-          gsap.to(path, {
-            strokeDashoffset: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: diagram,
-              start: 'top 85%',
-              end: 'bottom 45%',
-              scrub: 0.65,
-            },
-          });
-        });
       }, wrapper);
     };
 
@@ -129,7 +108,7 @@ export function ProcessDarkSection() {
     <section id="proceso" ref={wrapperRef} className="relative py-6 sm:py-10">
       <div
         ref={sheetRef}
-        className="relative bg-ink text-paper min-h-[105vh] overflow-hidden px-6 sm:px-14 lg:px-24 py-28 sm:py-36"
+        className="relative bg-ink text-paper overflow-hidden px-6 sm:px-14 lg:px-24 pt-28 pb-24 sm:py-32 lg:py-36"
       >
         {/* 4 Die-Cut Registration Marks anchoring the optical aperture */}
         <RegistrationMark
@@ -170,7 +149,7 @@ export function ProcessDarkSection() {
             <span>TOLERANCIA 0.1MM</span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end mb-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end mb-12 lg:mb-14">
             <div className="lg:col-span-7">
               <h2
                 ref={headingRef}
@@ -185,57 +164,6 @@ export function ProcessDarkSection() {
                 servidor, software confiable y experiencias rápidas en web, PC y celular.
               </p>
             </div>
-          </div>
-
-          {/* Animated Technical Vector Pipeline Diagram */}
-          <div className="mb-16 rounded-2xl border border-paper/15 bg-paper/[0.03] p-4 sm:p-6 overflow-x-auto">
-            <svg
-              ref={diagramSvgRef}
-              viewBox="0 0 1120 180"
-              fill="none"
-              className="w-full min-w-[680px] h-auto"
-              aria-label="Diagrama técnico de flujo: Análisis, Web y Backend, Mobile y PC, y Producción"
-            >
-              {/* Connecting baseline paths */}
-              <path
-                data-tech-draw
-                d="M 110 90 H 360 C 420 90 430 48 490 48 H 630 C 690 48 700 90 760 90 H 1005"
-                stroke="#F7F7F5"
-                strokeOpacity="0.4"
-                strokeWidth="1.5"
-              />
-              <path
-                data-tech-draw
-                d="M 360 90 C 420 90 430 132 490 132 H 630 C 690 132 700 90 760 90"
-                stroke="#FA5A00"
-                strokeWidth="1.8"
-              />
-
-              {/* Nodes */}
-              <g>
-                <rect x="24" y="54" width="176" height="72" rx="10" fill="#1E252E" stroke="#F7F7F5" strokeOpacity="0.35" />
-                <text x="112" y="84" textAnchor="middle" fill="#FA5A00" fontSize="11" fontFamily="monospace">01 // ANÁLISIS</text>
-                <text x="112" y="106" textAnchor="middle" fill="#F7F7F5" fontSize="13" fontFamily="sans-serif">Arquitectura &amp; UX</text>
-              </g>
-
-              <g>
-                <rect x="460" y="16" width="200" height="62" rx="10" fill="#1E252E" stroke="#F7F7F5" strokeOpacity="0.35" />
-                <text x="560" y="42" textAnchor="middle" fill="#8C95A2" fontSize="11" fontFamily="monospace">02 // WEB &amp; BACKEND</text>
-                <text x="560" y="62" textAnchor="middle" fill="#F7F7F5" fontSize="13" fontFamily="sans-serif">Full-Stack &amp; APIs</text>
-              </g>
-
-              <g>
-                <rect x="460" y="102" width="200" height="62" rx="10" fill="#1E252E" stroke="#FA5A00" strokeWidth="1.4" />
-                <text x="560" y="128" textAnchor="middle" fill="#FA5A00" fontSize="11" fontFamily="monospace">03 // MOBILE &amp; PC</text>
-                <text x="560" y="148" textAnchor="middle" fill="#F7F7F5" fontSize="13" fontFamily="sans-serif">Apps Android &amp; Desktop</text>
-              </g>
-
-              <g>
-                <rect x="920" y="54" width="176" height="72" rx="10" fill="#FA5A00" />
-                <text x="1008" y="84" textAnchor="middle" fill="#1E252E" fontSize="11" fontFamily="monospace">04 // PRODUCCIÓN</text>
-                <text x="1008" y="106" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="bold" fontFamily="sans-serif">Deploy &amp; Soporte</text>
-              </g>
-            </svg>
           </div>
 
           {/* 3 Capabilities Pillars */}
