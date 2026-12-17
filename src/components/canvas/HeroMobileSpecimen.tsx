@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { CmykProofBar } from '@/components/brand/RegistrationMark';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   clampNumber,
@@ -26,12 +25,21 @@ import {
 export interface HeroMobileSpecimenProps {
   interactive?: boolean;
   staticPreview?: boolean;
+  readyToAnimate?: boolean;
   sectionRef?: RefObject<HTMLElement | null>;
 }
 
+const INITIAL_TRANSFORMS = computeMobileLayerTransforms(0, 0, 0, false, 0);
+
+/**
+ * Free-bleed 2.5D die-cut LG monogram resting directly on the paper sheet (zero card chrome or captions).
+ * Features physical extruded vinyl thickness, GPU-composited drop shadow, and a ghost die-cut outline
+ * revealed underneath when pieces separate on scroll, tap, or horizontal tilt.
+ */
 export function HeroMobileSpecimen({
   interactive = true,
   staticPreview = false,
+  readyToAnimate = true,
   sectionRef,
 }: HeroMobileSpecimenProps) {
   const reducedMotion = useReducedMotion();
@@ -40,16 +48,34 @@ export function HeroMobileSpecimen({
   const [isExpanded, setIsExpanded] = useState(false);
   const uid = useId().replace(/:/g, '');
 
-  const cardRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
   const layerLRef = useRef<HTMLDivElement>(null);
   const layerGRef = useRef<HTMLDivElement>(null);
   const layerPeelRef = useRef<HTMLDivElement>(null);
   const layerTargetRef = useRef<HTMLDivElement>(null);
 
-  const scrollProgressRef = useRef(0);
-  const tiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const isExpandedRef = useRef(isExpanded);
+  const initialSettle = isLiveInteractive && !readyToAnimate ? 0.85 : 0;
+
+  const targetRef = useRef({
+    scroll: 0,
+    tiltX: 0,
+    tiltY: 0,
+    expanded: 0,
+    settle: initialSettle,
+  });
+
+  const currentRef = useRef({
+    scroll: 0,
+    tiltX: 0,
+    tiltY: 0,
+    expanded: 0,
+    settle: initialSettle,
+  });
+
   const rafIdRef = useRef(0);
+  const lastTimeRef = useRef(0);
 
   const swipeStartRef = useRef<{
     pointerId: number;
@@ -58,23 +84,70 @@ export function HeroMobileSpecimen({
     moved: boolean;
   } | null>(null);
 
-  const applyTransforms = useCallback(() => {
-    rafIdRef.current = 0;
+  const applyCurrentTransforms = useCallback(() => {
+    const cur = currentRef.current;
     const transforms = computeMobileLayerTransforms(
-      scrollProgressRef.current,
-      tiltRef.current.x,
-      tiltRef.current.y,
-      isExpandedRef.current,
+      cur.scroll,
+      cur.tiltX,
+      cur.tiltY,
+      cur.expanded >= 0.5,
+      cur.settle,
     );
 
-    if (cardRef.current) {
-      cardRef.current.style.transform = `perspective(920px) rotateX(${transforms.cardRotX}deg) rotateY(${transforms.cardRotY}deg)`;
+    // Blend smoothly between assembled & expanded when animating expanded state manually
+    const isBlendingExpand = cur.expanded > 0.001 && cur.expanded < 0.999;
+    let finalTransforms = transforms;
+    if (isBlendingExpand) {
+      const t0 = computeMobileLayerTransforms(cur.scroll, cur.tiltX, cur.tiltY, false, cur.settle);
+      const t1 = computeMobileLayerTransforms(cur.scroll, cur.tiltX, cur.tiltY, true, cur.settle);
+      const w = cur.expanded;
+      const lerp = (a: number, b: number) => a + (b - a) * w;
+      const lerpLayer = (id: SculpturePieceId) => ({
+        tx: lerp(t0.layers[id].tx, t1.layers[id].tx),
+        ty: lerp(t0.layers[id].ty, t1.layers[id].ty),
+        tz: lerp(t0.layers[id].tz, t1.layers[id].tz),
+        rotZ: lerp(t0.layers[id].rotZ, t1.layers[id].rotZ),
+        scale: lerp(t0.layers[id].scale, t1.layers[id].scale),
+      });
+
+      finalTransforms = {
+        cardRotX: lerp(t0.cardRotX, t1.cardRotX),
+        cardRotY: lerp(t0.cardRotY, t1.cardRotY),
+        factor: lerp(t0.factor, t1.factor),
+        ghostOpacity: lerp(t0.ghostOpacity, t1.ghostOpacity),
+        shadow: {
+          tx: lerp(t0.shadow.tx, t1.shadow.tx),
+          ty: lerp(t0.shadow.ty, t1.shadow.ty),
+          opacity: lerp(t0.shadow.opacity, t1.shadow.opacity),
+          scale: lerp(t0.shadow.scale, t1.shadow.scale),
+        },
+        layers: {
+          'letter-l': lerpLayer('letter-l'),
+          'letter-g': lerpLayer('letter-g'),
+          'peel-flap': lerpLayer('peel-flap'),
+          'reg-target': lerpLayer('reg-target'),
+        },
+      };
+    }
+
+    if (rigRef.current) {
+      rigRef.current.style.transform = `perspective(960px) rotateX(${finalTransforms.cardRotX.toFixed(3)}deg) rotateY(${finalTransforms.cardRotY.toFixed(3)}deg)`;
+    }
+
+    if (ghostRef.current) {
+      ghostRef.current.style.opacity = finalTransforms.ghostOpacity.toFixed(3);
+    }
+
+    if (shadowRef.current) {
+      const s = finalTransforms.shadow;
+      shadowRef.current.style.transform = `translate3d(${s.tx.toFixed(2)}px, ${s.ty.toFixed(2)}px, 1px) scale(${s.scale.toFixed(4)})`;
+      shadowRef.current.style.opacity = s.opacity.toFixed(3);
     }
 
     const applyLayer = (el: HTMLDivElement | null, id: SculpturePieceId) => {
       if (!el) return;
-      const t = transforms.layers[id];
-      el.style.transform = `translate3d(${t.tx}px, ${t.ty}px, ${t.tz}px) rotate(${t.rotZ}deg) scale(${t.scale})`;
+      const t = finalTransforms.layers[id];
+      el.style.transform = `translate3d(${t.tx.toFixed(2)}px, ${t.ty.toFixed(2)}px, ${t.tz.toFixed(2)}px) rotate(${t.rotZ.toFixed(2)}deg) scale(${t.scale.toFixed(4)})`;
     };
 
     applyLayer(layerLRef.current, 'letter-l');
@@ -83,16 +156,96 @@ export function HeroMobileSpecimen({
     applyLayer(layerTargetRef.current, 'reg-target');
   }, []);
 
-  const scheduleTransform = useCallback(() => {
-    if (reducedMotion || staticPreview || rafIdRef.current !== 0) return;
-    rafIdRef.current = window.requestAnimationFrame(applyTransforms);
-  }, [applyTransforms, reducedMotion, staticPreview]);
+  const stopLoop = useCallback(() => {
+    if (rafIdRef.current !== 0) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = 0;
+    }
+    lastTimeRef.current = 0;
+  }, []);
 
+  const stepLoop = useCallback(
+    (now: number) => {
+      const prevTime = lastTimeRef.current || now;
+      lastTimeRef.current = now;
+      const dt = clampNumber((now - prevTime) / 1000, 0.001, 0.05);
+
+      const tgt = targetRef.current;
+      const cur = currentRef.current;
+
+      const fastAlpha = 1 - Math.exp(-dt * 12.5);
+      const settleAlpha = 1 - Math.exp(-dt * 5.2);
+
+      cur.scroll += (tgt.scroll - cur.scroll) * fastAlpha;
+      cur.tiltX += (tgt.tiltX - cur.tiltX) * fastAlpha;
+      cur.tiltY += (tgt.tiltY - cur.tiltY) * fastAlpha;
+      cur.expanded += (tgt.expanded - cur.expanded) * fastAlpha;
+      cur.settle += (tgt.settle - cur.settle) * settleAlpha;
+
+      const maxDelta = Math.max(
+        Math.abs(tgt.scroll - cur.scroll),
+        Math.abs(tgt.tiltX - cur.tiltX),
+        Math.abs(tgt.tiltY - cur.tiltY),
+        Math.abs(tgt.expanded - cur.expanded),
+        Math.abs(tgt.settle - cur.settle),
+      );
+
+      if (maxDelta < 0.0008) {
+        cur.scroll = tgt.scroll;
+        cur.tiltX = tgt.tiltX;
+        cur.tiltY = tgt.tiltY;
+        cur.expanded = tgt.expanded;
+        cur.settle = tgt.settle;
+        applyCurrentTransforms();
+        stopLoop();
+        return;
+      }
+
+      applyCurrentTransforms();
+      rafIdRef.current = window.requestAnimationFrame(stepLoop);
+    },
+    [applyCurrentTransforms, stopLoop],
+  );
+
+  const startLoop = useCallback(() => {
+    if (!isLiveInteractive || rafIdRef.current !== 0) return;
+    lastTimeRef.current = 0;
+    rafIdRef.current = window.requestAnimationFrame(stepLoop);
+  }, [isLiveInteractive, stepLoop]);
+
+  // Trigger physical landing into die-cut slot once intro peel finishes
   useEffect(() => {
-    isExpandedRef.current = isExpanded;
-    if (reducedMotion || staticPreview) return;
-    applyTransforms();
-  }, [applyTransforms, isExpanded, reducedMotion, staticPreview]);
+    if (!isLiveInteractive) {
+      targetRef.current.settle = 0;
+      currentRef.current.settle = 0;
+      targetRef.current.expanded = 0;
+      currentRef.current.expanded = 0;
+      targetRef.current.tiltX = 0;
+      currentRef.current.tiltX = 0;
+      targetRef.current.tiltY = 0;
+      currentRef.current.tiltY = 0;
+      stopLoop();
+      applyCurrentTransforms();
+      return;
+    }
+
+    if (!readyToAnimate) {
+      targetRef.current.settle = 0.85;
+      currentRef.current.settle = 0.85;
+      applyCurrentTransforms();
+      return;
+    }
+
+    targetRef.current.settle = 0;
+    startLoop();
+  }, [applyCurrentTransforms, isLiveInteractive, readyToAnimate, startLoop, stopLoop]);
+
+  // Sync silent tap state with target
+  useEffect(() => {
+    if (!isLiveInteractive) return;
+    targetRef.current.expanded = isExpanded ? 1 : 0;
+    startLoop();
+  }, [isExpanded, isLiveInteractive, startLoop]);
 
   // Passive native scroll parallax (zero React re-renders, pan-y untouched)
   useEffect(() => {
@@ -103,27 +256,24 @@ export function HeroMobileSpecimen({
       if (sectionEl) {
         const rect = sectionEl.getBoundingClientRect();
         const span = Math.max(window.innerHeight * 0.65, rect.height * 0.7);
-        scrollProgressRef.current = clampNumber(-rect.top / span, 0, 1);
+        targetRef.current.scroll = clampNumber(-rect.top / span, 0, 1);
       } else {
-        scrollProgressRef.current = clampNumber(
+        targetRef.current.scroll = clampNumber(
           window.scrollY / Math.max(1, window.innerHeight * 0.7),
           0,
           1,
         );
       }
-      scheduleTransform();
+      startLoop();
     };
 
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      if (rafIdRef.current !== 0) {
-        window.cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = 0;
-      }
+      stopLoop();
     };
-  }, [isLiveInteractive, scheduleTransform, sectionRef]);
+  }, [isLiveInteractive, sectionRef, startLoop, stopLoop]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!isLiveInteractive) return;
@@ -148,9 +298,9 @@ export function HeroMobileSpecimen({
 
     // Horizontal tilt only when dragging intentionally more horizontally than vertically
     if (Math.abs(dx) > Math.abs(dy) * 0.85) {
-      tiltRef.current.x = clampNumber(dx / 95, -1, 1);
-      tiltRef.current.y = clampNumber(-dy / 160, -0.5, 0.5);
-      scheduleTransform();
+      targetRef.current.tiltX = clampNumber(dx / 95, -1, 1);
+      targetRef.current.tiltY = clampNumber(-dy / 160, -0.5, 0.5);
+      startLoop();
     }
   };
 
@@ -159,8 +309,9 @@ export function HeroMobileSpecimen({
     const start = swipeStartRef.current;
     swipeStartRef.current = null;
 
-    tiltRef.current = { x: 0, y: 0 };
-    scheduleTransform();
+    targetRef.current.tiltX = 0;
+    targetRef.current.tiltY = 0;
+    startLoop();
 
     if (start && start.pointerId === e.pointerId) {
       const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
@@ -183,17 +334,17 @@ export function HeroMobileSpecimen({
   const gradPeelId = `lg-peel-grad-${uid}`;
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center">
+    <div className="relative w-full h-full flex items-center justify-end lg:justify-center overflow-visible select-none">
       <div
-        ref={cardRef}
+        ref={rigRef}
         role={isLiveInteractive ? 'button' : undefined}
         tabIndex={isLiveInteractive ? 0 : undefined}
         aria-pressed={isLiveInteractive ? isExpanded : undefined}
         aria-label={
           isLiveInteractive
             ? isExpanded
-              ? 'Vista desarmada del logo LG, toca para ensamblar'
-              : 'Escultura 2.5D del logo LG, toca para desarmar capas'
+              ? 'Monograma LG desarmado, toca para ensamblar'
+              : 'Monograma LG en relieve 2.5D, toca para desarmar capas'
             : undefined
         }
         onPointerDown={handlePointerDown}
@@ -204,204 +355,246 @@ export function HeroMobileSpecimen({
         style={{
           touchAction: 'pan-y',
           transformStyle: 'preserve-3d',
-          transition:
-            'transform 420ms cubic-bezier(0.22, 1.25, 0.36, 1), border-color 220ms ease',
         }}
-        className={`relative w-full h-full max-w-[440px] rounded-[24px] border bg-vinyl/95 shadow-sticker-lift overflow-hidden flex flex-col justify-between px-4 py-3 sm:px-5 sm:py-4 select-none ${
-          isExpanded ? 'border-orange/55' : 'border-diecut'
-        } ${isLiveInteractive ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-orange' : ''}`}
+        className={`relative w-[clamp(248px,72vw,312px)] sm:w-[clamp(290px,46vw,340px)] lg:w-[356px] aspect-[740/640] -mr-7 sm:-mr-6 lg:mr-0 ${
+          isLiveInteractive
+            ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-orange focus-visible:rounded-3xl'
+            : ''
+        }`}
       >
-        {/* Subtle 24px drafting micro-grid */}
+        {/* Soft warm bounced light wash over the paper (no boxed border) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-70"
-          style={{
-            backgroundSize: '24px 24px',
-            backgroundImage:
-              'linear-gradient(to right, rgba(30,37,46,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(30,37,46,0.035) 1px, transparent 1px)',
-          }}
-        />
-
-        {/* Ambient depth glow behind LG monogram */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
-            isExpanded ? 'opacity-100' : 'opacity-55'
-          }`}
+          className="pointer-events-none absolute inset-0 scale-125"
           style={{
             background:
-              'radial-gradient(circle at 54% 52%, rgba(250, 90, 0, 0.16) 0%, rgba(30, 37, 46, 0.03) 48%, transparent 72%)',
+              'radial-gradient(ellipse at 64% 52%, rgba(250, 90, 0, 0.11) 0%, rgba(250, 90, 0, 0.03) 44%, transparent 72%)',
           }}
         />
 
-        {/* Top specimen strip */}
-        <div className="relative z-10 flex items-center justify-between font-mono text-[9.5px] sm:text-[10px] tracking-[0.14em] text-ink-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                isExpanded ? 'bg-orange' : 'bg-ink'
-              }`}
-              aria-hidden="true"
-            />
-            <span>PLIEGO // LG-01</span>
-          </span>
-          <CmykProofBar />
-        </div>
-
-        {/* Multi-layer 2.5D LG Monogram */}
+        {/* Layer 0: Ghost die-cut silhouette printed onto the paper plane (z = 0) */}
         <div
-          className="relative z-10 flex-1 min-h-0 flex items-center justify-center py-1"
-          style={{ transformStyle: 'preserve-3d' }}
+          ref={ghostRef}
+          aria-hidden="true"
+          style={{
+            opacity: staticPreview ? 0.2 : INITIAL_TRANSFORMS.ghostOpacity,
+          }}
+          className="pointer-events-none absolute inset-0"
         >
-          {/* Subtle calibration ring behind layers */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute w-[142px] h-[142px] sm:w-[176px] sm:h-[176px] rounded-full border border-dashed transition-all duration-500 ${
-              isExpanded
-                ? 'border-orange/45 scale-110'
-                : 'border-guide/35 scale-100'
-            }`}
-          />
-
-          <div
-            className="relative w-[158px] h-[136px] sm:w-[200px] sm:h-[172px]"
-            style={{ transformStyle: 'preserve-3d' }}
-          >
-            {/* Layer 1: L Monolith */}
-            <div
-              ref={layerLRef}
-              style={{
-                transition: 'transform 520ms cubic-bezier(0.22, 1.24, 0.36, 1)',
-                filter: 'drop-shadow(0 8px 14px rgba(30, 37, 46, 0.16))',
-              }}
-              className="absolute inset-0 will-change-transform"
-            >
-              <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
-                <defs>
-                  <linearGradient id={gradLId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#2D3642" />
-                    <stop offset="100%" stopColor="#1B2129" />
-                  </linearGradient>
-                </defs>
-                <path d={LG_SVG_PATHS.lMonolith} fill={`url(#${gradLId})`} />
-              </svg>
-            </div>
-
-            {/* Layer 2: G Orange Vinyl Block */}
-            <div
-              ref={layerGRef}
-              style={{
-                transition: 'transform 540ms cubic-bezier(0.22, 1.24, 0.36, 1)',
-                filter: 'drop-shadow(0 10px 18px rgba(250, 90, 0, 0.22))',
-              }}
-              className="absolute inset-0 will-change-transform"
-            >
-              <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
-                <defs>
-                  <linearGradient id={gradGId} x1="15%" y1="0%" x2="85%" y2="100%">
-                    <stop offset="0%" stopColor="#FF7124" />
-                    <stop offset="55%" stopColor="#FA5A00" />
-                    <stop offset="100%" stopColor="#DC4A00" />
-                  </linearGradient>
-                </defs>
-                <path d={LG_SVG_PATHS.gUpperArch} fill={`url(#${gradGId})`} />
-                <path d={LG_SVG_PATHS.gLowerHook} fill={`url(#${gradGId})`} />
-              </svg>
-            </div>
-
-            {/* Layer 3: Curled Vinyl Peel Corner */}
-            <div
-              ref={layerPeelRef}
-              style={{
-                transition: 'transform 560ms cubic-bezier(0.22, 1.26, 0.36, 1)',
-                filter: 'drop-shadow(-2px 5px 8px rgba(30, 37, 46, 0.22))',
-              }}
-              className="absolute inset-0 will-change-transform"
-            >
-              <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
-                <defs>
-                  <linearGradient id={gradPeelId} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#FFFFFF" />
-                    <stop offset="72%" stopColor="#F2F4F7" />
-                    <stop offset="100%" stopColor="#D7DDE5" />
-                  </linearGradient>
-                </defs>
-                <path d={LG_SVG_PATHS.peelShadow} fill="rgba(30, 37, 46, 0.14)" />
-                <path d={LG_SVG_PATHS.peelFlap} fill={`url(#${gradPeelId})`} />
-              </svg>
-            </div>
-
-            {/* Layer 4: Registration Crosshair Target */}
-            <div
-              ref={layerTargetRef}
-              style={{
-                transition: 'transform 560ms cubic-bezier(0.22, 1.26, 0.36, 1)',
-              }}
-              className="absolute inset-0 will-change-transform"
-            >
-              <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
-                <g>
-                  <circle
-                    cx={LG_CROSSHAIR_SPEC.cx}
-                    cy={LG_CROSSHAIR_SPEC.cy}
-                    r={LG_CROSSHAIR_SPEC.rOuter}
-                    fill="none"
-                    stroke="#1E252E"
-                    strokeWidth="6"
-                  />
-                  <line
-                    x1={LG_CROSSHAIR_SPEC.cx}
-                    y1={LG_CROSSHAIR_SPEC.cy - LG_CROSSHAIR_SPEC.arm}
-                    x2={LG_CROSSHAIR_SPEC.cx}
-                    y2={LG_CROSSHAIR_SPEC.cy + LG_CROSSHAIR_SPEC.arm}
-                    stroke="#1E252E"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1={LG_CROSSHAIR_SPEC.cx - LG_CROSSHAIR_SPEC.arm}
-                    y1={LG_CROSSHAIR_SPEC.cy}
-                    x2={LG_CROSSHAIR_SPEC.cx + LG_CROSSHAIR_SPEC.arm}
-                    y2={LG_CROSSHAIR_SPEC.cy}
-                    stroke="#1E252E"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                  />
-                  <circle
-                    cx={LG_CROSSHAIR_SPEC.cx}
-                    cy={LG_CROSSHAIR_SPEC.cy}
-                    r={LG_CROSSHAIR_SPEC.rDot}
-                    fill="#FA5A00"
-                  />
-                </g>
-              </svg>
-            </div>
-          </div>
+          <svg viewBox={LG_LOGO_VIEWBOX} fill="none" className="w-full h-full">
+            <path
+              d={LG_SVG_PATHS.lMonolith}
+              stroke="#1E252E"
+              strokeWidth="3.5"
+              strokeDasharray="13 10"
+              strokeLinecap="round"
+            />
+            <path
+              d={LG_SVG_PATHS.gUpperArch}
+              stroke="#FA5A00"
+              strokeWidth="3.5"
+              strokeDasharray="13 10"
+              strokeLinecap="round"
+            />
+            <path
+              d={LG_SVG_PATHS.gLowerHook}
+              stroke="#FA5A00"
+              strokeWidth="3.5"
+              strokeDasharray="13 10"
+              strokeLinecap="round"
+            />
+            <circle
+              cx={LG_CROSSHAIR_SPEC.cx}
+              cy={LG_CROSSHAIR_SPEC.cy}
+              r={LG_CROSSHAIR_SPEC.rOuter}
+              stroke="#8C95A2"
+              strokeWidth="2.5"
+              strokeDasharray="6 6"
+            />
+          </svg>
         </div>
 
-        {/* Bottom interactive cue strip */}
-        {!staticPreview && (
-          <div className="relative z-10 flex items-center justify-between border-t border-dashed border-diecut pt-2 font-mono text-[9.5px] sm:text-[10px] tracking-[0.13em] text-ink-secondary">
-            <span>
-              {reducedMotion
-                ? 'TROQUEL LG // 0.1MM'
-                : isExpanded
-                  ? 'DESPIECE 2.5D · TOCA PARA UNIR'
-                  : 'TOCA PARA DESARMAR · DESLIZA'}
-            </span>
-            {!reducedMotion && (
-              <span
-                className={`px-2 py-0.5 rounded-full border text-[9px] font-medium transition-colors ${
-                  isExpanded
-                    ? 'bg-orange text-vinyl border-orange'
-                    : 'bg-paper-pressed text-ink border-diecut'
-                }`}
-              >
-                {isExpanded ? 'UNIR' : 'DESARMAR'}
-              </span>
-            )}
-          </div>
-        )}
+        {/* Layer 0.5: GPU-only dynamic cast shadow onto the paper */}
+        <div
+          ref={shadowRef}
+          aria-hidden="true"
+          style={{
+            opacity: INITIAL_TRANSFORMS.shadow.opacity,
+            transform: `translate3d(${INITIAL_TRANSFORMS.shadow.tx}px, ${INITIAL_TRANSFORMS.shadow.ty}px, 1px) scale(${INITIAL_TRANSFORMS.shadow.scale})`,
+          }}
+          className="pointer-events-none absolute inset-0 blur-[10px] will-change-transform"
+        >
+          <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full">
+            <path d={LG_SVG_PATHS.lMonolith} fill="#1E252E" />
+            <path d={LG_SVG_PATHS.gUpperArch} fill="#1E252E" />
+            <path d={LG_SVG_PATHS.gLowerHook} fill="#1E252E" />
+          </svg>
+        </div>
+
+        {/* Layer 1: L Monolith with physical extruded thickness */}
+        <div
+          ref={layerLRef}
+          style={{
+            transform: `translate3d(${INITIAL_TRANSFORMS.layers['letter-l'].tx}px, ${INITIAL_TRANSFORMS.layers['letter-l'].ty}px, ${INITIAL_TRANSFORMS.layers['letter-l'].tz}px) rotate(${INITIAL_TRANSFORMS.layers['letter-l'].rotZ}deg) scale(${INITIAL_TRANSFORMS.layers['letter-l'].scale})`,
+          }}
+          className="pointer-events-none absolute inset-0 will-change-transform"
+        >
+          <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id={gradLId} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#2E3845" />
+                <stop offset="55%" stopColor="#1D242D" />
+                <stop offset="100%" stopColor="#161C23" />
+              </linearGradient>
+            </defs>
+            <path d={LG_SVG_PATHS.lMonolith} transform="translate(8 11)" fill="#0F141A" />
+            <path d={LG_SVG_PATHS.lMonolith} transform="translate(4 5.5)" fill="#171E26" />
+            <path
+              d={LG_SVG_PATHS.lMonolith}
+              fill={`url(#${gradLId})`}
+              stroke="rgba(255,255,255,0.16)"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        {/* Layer 2: G Orange Vinyl Block with physical extruded thickness */}
+        <div
+          ref={layerGRef}
+          style={{
+            transform: `translate3d(${INITIAL_TRANSFORMS.layers['letter-g'].tx}px, ${INITIAL_TRANSFORMS.layers['letter-g'].ty}px, ${INITIAL_TRANSFORMS.layers['letter-g'].tz}px) rotate(${INITIAL_TRANSFORMS.layers['letter-g'].rotZ}deg) scale(${INITIAL_TRANSFORMS.layers['letter-g'].scale})`,
+          }}
+          className="pointer-events-none absolute inset-0 will-change-transform"
+        >
+          <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id={gradGId} x1="12%" y1="0%" x2="88%" y2="100%">
+                <stop offset="0%" stopColor="#FF7B33" />
+                <stop offset="52%" stopColor="#FA5A00" />
+                <stop offset="100%" stopColor="#DC4A00" />
+              </linearGradient>
+            </defs>
+            <g transform="translate(9 12)" fill="#9E3300">
+              <path d={LG_SVG_PATHS.gUpperArch} />
+              <path d={LG_SVG_PATHS.gLowerHook} />
+            </g>
+            <g transform="translate(4.5 6)" fill="#C74200">
+              <path d={LG_SVG_PATHS.gUpperArch} />
+              <path d={LG_SVG_PATHS.gLowerHook} />
+            </g>
+            <path
+              d={LG_SVG_PATHS.gUpperArch}
+              fill={`url(#${gradGId})`}
+              stroke="rgba(255,235,220,0.26)"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d={LG_SVG_PATHS.gLowerHook}
+              fill={`url(#${gradGId})`}
+              stroke="rgba(255,235,220,0.26)"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+
+        {/* Layer 3: Curled Vinyl Peel Corner */}
+        <div
+          ref={layerPeelRef}
+          style={{
+            transform: `translate3d(${INITIAL_TRANSFORMS.layers['peel-flap'].tx}px, ${INITIAL_TRANSFORMS.layers['peel-flap'].ty}px, ${INITIAL_TRANSFORMS.layers['peel-flap'].tz}px) rotate(${INITIAL_TRANSFORMS.layers['peel-flap'].rotZ}deg) scale(${INITIAL_TRANSFORMS.layers['peel-flap'].scale})`,
+          }}
+          className="pointer-events-none absolute inset-0 will-change-transform"
+        >
+          <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
+            <defs>
+              <linearGradient id={gradPeelId} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="68%" stopColor="#F5F7FA" />
+                <stop offset="100%" stopColor="#D8DFE8" />
+              </linearGradient>
+            </defs>
+            <path d={LG_SVG_PATHS.peelShadow} fill="rgba(30, 37, 46, 0.22)" />
+            <path d={LG_SVG_PATHS.peelFlap} transform="translate(2.5 3.5)" fill="#C8D0DC" />
+            <path d={LG_SVG_PATHS.peelFlap} fill={`url(#${gradPeelId})`} />
+          </svg>
+        </div>
+
+        {/* Layer 4: Registration Crosshair Target */}
+        <div
+          ref={layerTargetRef}
+          style={{
+            transform: `translate3d(${INITIAL_TRANSFORMS.layers['reg-target'].tx}px, ${INITIAL_TRANSFORMS.layers['reg-target'].ty}px, ${INITIAL_TRANSFORMS.layers['reg-target'].tz}px) rotate(${INITIAL_TRANSFORMS.layers['reg-target'].rotZ}deg) scale(${INITIAL_TRANSFORMS.layers['reg-target'].scale})`,
+          }}
+          className="pointer-events-none absolute inset-0 will-change-transform"
+        >
+          <svg viewBox={LG_LOGO_VIEWBOX} className="w-full h-full" aria-hidden="true">
+            <g transform="translate(4 5)" opacity="0.2">
+              <circle
+                cx={LG_CROSSHAIR_SPEC.cx}
+                cy={LG_CROSSHAIR_SPEC.cy}
+                r={LG_CROSSHAIR_SPEC.rOuter}
+                fill="none"
+                stroke="#1E252E"
+                strokeWidth="6.5"
+              />
+              <line
+                x1={LG_CROSSHAIR_SPEC.cx}
+                y1={LG_CROSSHAIR_SPEC.cy - LG_CROSSHAIR_SPEC.arm}
+                x2={LG_CROSSHAIR_SPEC.cx}
+                y2={LG_CROSSHAIR_SPEC.cy + LG_CROSSHAIR_SPEC.arm}
+                stroke="#1E252E"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+              />
+              <line
+                x1={LG_CROSSHAIR_SPEC.cx - LG_CROSSHAIR_SPEC.arm}
+                y1={LG_CROSSHAIR_SPEC.cy}
+                x2={LG_CROSSHAIR_SPEC.cx + LG_CROSSHAIR_SPEC.arm}
+                y2={LG_CROSSHAIR_SPEC.cy}
+                stroke="#1E252E"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+              />
+            </g>
+            <g>
+              <circle
+                cx={LG_CROSSHAIR_SPEC.cx}
+                cy={LG_CROSSHAIR_SPEC.cy}
+                r={LG_CROSSHAIR_SPEC.rOuter}
+                fill="none"
+                stroke="#1E252E"
+                strokeWidth="6.5"
+              />
+              <line
+                x1={LG_CROSSHAIR_SPEC.cx}
+                y1={LG_CROSSHAIR_SPEC.cy - LG_CROSSHAIR_SPEC.arm}
+                x2={LG_CROSSHAIR_SPEC.cx}
+                y2={LG_CROSSHAIR_SPEC.cy + LG_CROSSHAIR_SPEC.arm}
+                stroke="#1E252E"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+              />
+              <line
+                x1={LG_CROSSHAIR_SPEC.cx - LG_CROSSHAIR_SPEC.arm}
+                y1={LG_CROSSHAIR_SPEC.cy}
+                x2={LG_CROSSHAIR_SPEC.cx + LG_CROSSHAIR_SPEC.arm}
+                y2={LG_CROSSHAIR_SPEC.cy}
+                stroke="#1E252E"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+              />
+              <circle
+                cx={LG_CROSSHAIR_SPEC.cx}
+                cy={LG_CROSSHAIR_SPEC.cy}
+                r={LG_CROSSHAIR_SPEC.rDot}
+                fill="#FA5A00"
+              />
+            </g>
+          </svg>
+        </div>
       </div>
     </div>
   );

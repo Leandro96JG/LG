@@ -168,4 +168,27 @@ describe('heroSculptureMath', () => {
     expect(expanded.layers['letter-l'].tx).toBeLessThan(collapsed.layers['letter-l'].tx);
     expect(expanded.layers['peel-flap'].tz).toBeGreaterThan(collapsed.layers['peel-flap'].tz);
   });
+
+  it('computes mobile ghost silhouette opacity, dynamic paper shadow, and clamped settleProgress', () => {
+    const rest = computeMobileLayerTransforms(0, 0, 0, false, 0);
+    expect(rest.factor).toBe(0);
+    expect(rest.ghostOpacity).toBeLessThanOrEqual(0.1);
+    expect(rest.shadow.opacity).toBeGreaterThan(0.18);
+
+    const settling = computeMobileLayerTransforms(0, 0, 0, false, 1);
+    expect(settling.ghostOpacity).toBeGreaterThan(0.4);
+    expect(settling.shadow.opacity).toBeLessThan(rest.shadow.opacity);
+    expect(settling.shadow.ty).toBeGreaterThan(rest.shadow.ty);
+
+    const expanded = computeMobileLayerTransforms(0.5, 0.6, -0.4, true, 0);
+    expect(expanded.ghostOpacity).toBeGreaterThan(0.55);
+    expect(expanded.shadow.opacity).toBeLessThan(rest.shadow.opacity);
+    expect(expanded.shadow.ty).toBeGreaterThan(rest.shadow.ty);
+
+    const clampedHigh = computeMobileLayerTransforms(0, 0, 0, false, 5);
+    expect(clampedHigh).toEqual(settling);
+
+    const clampedLow = computeMobileLayerTransforms(0, 0, 0, false, -3);
+    expect(clampedLow).toEqual(rest);
+  });
 });

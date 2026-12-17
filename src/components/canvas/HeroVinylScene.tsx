@@ -23,6 +23,7 @@ export interface HeroDesktopBackdropProps {
 export interface HeroVinylSceneProps {
   sectionRef?: RefObject<HTMLElement | null>;
   staticPreview?: boolean;
+  readyToAnimate?: boolean;
 }
 
 const PIECE_NAMES: Record<SculpturePieceId, string> = {
@@ -249,14 +250,16 @@ export function HeroDesktopBackdrop({
 export function HeroVinylScene({
   sectionRef,
   staticPreview = false,
+  readyToAnimate = true,
 }: HeroVinylSceneProps) {
   const reducedMotion = useReducedMotion();
 
   return (
-    <div className="relative w-full h-[204px] sm:h-[260px] lg:h-[460px] select-none">
+    <div className="relative w-full h-[clamp(210px,33svh,288px)] sm:h-[clamp(250px,36svh,326px)] lg:h-[460px] select-none overflow-visible">
       <HeroMobileSpecimen
         interactive={!reducedMotion && !staticPreview}
         staticPreview={staticPreview}
+        readyToAnimate={readyToAnimate}
         sectionRef={sectionRef}
       />
     </div>

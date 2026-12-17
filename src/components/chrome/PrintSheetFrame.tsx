@@ -26,12 +26,14 @@ export function PrintSheetFrame({
   onScrollTop,
 }: PrintSheetFrameProps) {
   const {
+    activeSectionId,
     sectionIndex,
     sectionLabel,
     isDarkTheme,
     isTopDark,
     isBottomDark,
   } = sectionState;
+  const isHeroSection = activeSectionId === 'hero';
   const crosshairRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -100,13 +102,17 @@ export function PrintSheetFrame({
       className="fixed inset-0 z-30 pointer-events-none select-none"
       aria-label="Marco técnico del pliego"
     >
-      {/* Top-left corner: LG monogram + live section coordinate */}
-      <div className="fixed top-4 left-4 sm:top-5 sm:left-6 flex items-center gap-3 pointer-events-auto">
+      {/* Top-left corner: lightweight availability indicator in mobile Hero; LG monogram + coordinate elsewhere */}
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] left-4 sm:top-5 sm:left-6 flex items-center gap-3 pointer-events-auto">
         <button
           type="button"
           onClick={onScrollTop}
           data-cursor="pointer"
-          className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-orange ${topPillBg}`}
+          className={`group flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border transition-all duration-300 focus-visible:outline-2 focus-visible:outline-orange ${topPillBg} ${
+            isHeroSection
+              ? 'max-lg:opacity-0 max-lg:-translate-y-2 max-lg:pointer-events-none max-lg:invisible'
+              : 'max-lg:opacity-100 max-lg:translate-y-0'
+          }`}
           aria-label="Ir al inicio del portfolio"
         >
           <LGLogoMark
@@ -124,8 +130,20 @@ export function PrintSheetFrame({
         </button>
       </div>
 
-      {/* Top-right corner: CMYK proof ticks + availability + optional Replay Peel */}
-      <div className="fixed top-4 right-4 sm:top-5 sm:right-6 flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+      <div
+        aria-hidden={!isHeroSection}
+        className={`lg:hidden fixed top-[max(1.125rem,calc(env(safe-area-inset-top)+0.25rem))] left-5 sm:left-6 pointer-events-none transition-all duration-300 ${
+          isHeroSection ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 invisible'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.14em] text-ink-secondary">
+          <span className="w-1.5 h-1.5 rounded-full bg-orange animate-pulse" aria-hidden="true" />
+          <span>{PORTFOLIO_DATA.profile.availability}</span>
+        </span>
+      </div>
+
+      {/* Top-right corner: CMYK proof ticks + availability + optional Replay Peel (clears mobile Hero upper-right) */}
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 sm:top-5 sm:right-6 flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
         {introDone && onReplayIntro && (
           <button
             type="button"
@@ -141,7 +159,13 @@ export function PrintSheetFrame({
           </button>
         )}
 
-        <div className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border transition-colors duration-300 ${topPillBg}`}>
+        <div
+          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border transition-all duration-300 ${topPillBg} ${
+            isHeroSection
+              ? 'max-lg:opacity-0 max-lg:-translate-y-2 max-lg:pointer-events-none max-lg:invisible'
+              : 'max-lg:opacity-100 max-lg:translate-y-0'
+          }`}
+        >
           <span className="inline-flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.12em]">
             <span className="w-1.5 h-1.5 rounded-full bg-orange animate-pulse" aria-hidden="true" />
             <span className={`transition-colors duration-300 ${topStrong}`}>

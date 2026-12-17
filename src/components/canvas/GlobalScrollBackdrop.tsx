@@ -40,6 +40,9 @@ export function GlobalScrollBackdrop({ isDarkTheme }: GlobalScrollBackdropProps)
       mainPath.style.strokeDashoffset = '';
       accentPath.style.strokeDasharray = '';
       accentPath.style.strokeDashoffset = '';
+      if (travelNode) {
+        travelNode.style.display = '';
+      }
 
       if (reducedMotion) {
         if (travelNode) {
@@ -54,7 +57,7 @@ export function GlobalScrollBackdrop({ isDarkTheme }: GlobalScrollBackdropProps)
         // Mobile / touch fast path: zero getPointAtLength() and zero SVG strokeDashoffset repaints.
         // Uses pure GPU-composited translate3d on the SVG wrapper so mobile scrolling stays locked at 60/120fps.
         if (travelNode) {
-          travelNode.setAttribute('transform', 'translate(660 320)');
+          travelNode.style.display = 'none';
         }
         if (reticleLeftRef.current) {
           reticleLeftRef.current.setAttribute('transform', 'translate(96 220)');
@@ -178,7 +181,7 @@ export function GlobalScrollBackdrop({ isDarkTheme }: GlobalScrollBackdropProps)
     >
       <div
         ref={wrapperRef}
-        className="w-full h-full will-change-transform md:will-change-auto"
+        className="w-full h-full opacity-55 md:opacity-100 transition-opacity duration-300 will-change-transform md:will-change-auto"
       >
         <svg
           viewBox="0 0 1440 900"

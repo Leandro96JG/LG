@@ -32,9 +32,19 @@ export interface MobileLayerTransform {
   readonly scale: number;
 }
 
+export interface MobileShadowTransform {
+  readonly tx: number;
+  readonly ty: number;
+  readonly opacity: number;
+  readonly scale: number;
+}
+
 export interface MobileSpecimenTransforms {
   readonly cardRotX: number;
   readonly cardRotY: number;
+  readonly factor: number;
+  readonly ghostOpacity: number;
+  readonly shadow: MobileShadowTransform;
   readonly layers: Record<SculpturePieceId, MobileLayerTransform>;
 }
 
@@ -442,17 +452,19 @@ export function stepPiecePhysics(
 }
 
 /**
- * Bounded 2.5D GPU layer offsets for MobileSpecimen (scroll parallax + tap explode + horizontal tilt).
+ * Bounded 2.5D GPU layer offsets for MobileSpecimen (scroll parallax + tap explode + horizontal tilt + post-intro settle).
  */
 export function computeMobileLayerTransforms(
   scrollProgress: number,
   tiltX: number,
   tiltY: number,
   isExpanded: boolean,
+  settleProgress = 0,
 ): MobileSpecimenTransforms {
   const scroll = smoothstep01(clampNumber(scrollProgress, 0, 1));
   const expand = isExpanded ? 1 : 0;
-  const factor = clampNumber(expand * 0.88 + scroll * 0.52, 0, 1.18);
+  const settle = smoothstep01(clampNumber(settleProgress, 0, 1));
+  const factor = clampNumber(expand * 0.92 + scroll * 0.62 + settle * 0.58, 0, 1.18);
 
   const safeTiltX = clampNumber(tiltX, -1, 1);
   const safeTiltY = clampNumber(tiltY, -1, 1);
@@ -460,34 +472,42 @@ export function computeMobileLayerTransforms(
   return {
     cardRotX: Number((safeTiltY * 6 - scroll * 3.5).toFixed(3)),
     cardRotY: Number((safeTiltX * 11).toFixed(3)),
+    factor: Number(factor.toFixed(4)),
+    ghostOpacity: Number(clampNumber(0.07 + factor * 0.64, 0.07, 0.78).toFixed(3)),
+    shadow: {
+      tx: Number((10 + 14 * factor - safeTiltX * 8).toFixed(2)),
+      ty: Number((14 + 18 * factor + safeTiltY * 5).toFixed(2)),
+      opacity: Number(clampNumber(0.22 - factor * 0.08, 0.1, 0.24).toFixed(3)),
+      scale: Number((0.99 + factor * 0.045).toFixed(4)),
+    },
     layers: {
       'letter-l': {
-        tx: Number((-13 * factor + safeTiltX * -4).toFixed(2)),
-        ty: Number((-3 * factor).toFixed(2)),
-        tz: Number((6 + 10 * factor).toFixed(2)),
-        rotZ: Number((-2.8 * factor).toFixed(2)),
+        tx: Number((-16 * factor - 5 * safeTiltX).toFixed(2)),
+        ty: Number((-5 * factor).toFixed(2)),
+        tz: Number((8 + 14 * factor).toFixed(2)),
+        rotZ: Number((-3.2 * factor).toFixed(2)),
         scale: 1,
       },
       'letter-g': {
-        tx: Number((10 * factor + safeTiltX * 5).toFixed(2)),
-        ty: Number((2 * factor).toFixed(2)),
-        tz: Number((16 + 26 * factor).toFixed(2)),
-        rotZ: Number((2.2 * factor).toFixed(2)),
-        scale: Number((1 + 0.025 * factor).toFixed(4)),
+        tx: Number((13 * factor + 6 * safeTiltX).toFixed(2)),
+        ty: Number((4 * factor).toFixed(2)),
+        tz: Number((18 + 30 * factor).toFixed(2)),
+        rotZ: Number((2.6 * factor).toFixed(2)),
+        scale: Number((1 + 0.03 * factor).toFixed(4)),
       },
       'peel-flap': {
-        tx: Number((17 * factor + safeTiltX * 8).toFixed(2)),
-        ty: Number((8 * factor).toFixed(2)),
-        tz: Number((24 + 42 * factor).toFixed(2)),
-        rotZ: Number((5.2 * factor).toFixed(2)),
-        scale: Number((1 + 0.05 * factor).toFixed(4)),
+        tx: Number((22 * factor + 9 * safeTiltX).toFixed(2)),
+        ty: Number((11 * factor).toFixed(2)),
+        tz: Number((28 + 48 * factor).toFixed(2)),
+        rotZ: Number((6.2 * factor).toFixed(2)),
+        scale: Number((1 + 0.055 * factor).toFixed(4)),
       },
       'reg-target': {
-        tx: Number((13 * factor + safeTiltX * 7).toFixed(2)),
-        ty: Number((-12 * factor).toFixed(2)),
-        tz: Number((22 + 34 * factor).toFixed(2)),
-        rotZ: Number((34 * factor + scroll * 55).toFixed(2)),
-        scale: Number((1 + 0.04 * factor).toFixed(4)),
+        tx: Number((16 * factor + 8 * safeTiltX).toFixed(2)),
+        ty: Number((-15 * factor).toFixed(2)),
+        tz: Number((24 + 38 * factor).toFixed(2)),
+        rotZ: Number((38 * factor + 62 * scroll).toFixed(2)),
+        scale: Number((1 + 0.045 * factor).toFixed(4)),
       },
     },
   };
