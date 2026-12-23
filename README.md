@@ -1,51 +1,56 @@
-# Portfolio — Leandro Gonzalez
+# LG — Portfolio de Leandro Gonzalez
 
-Portfolio profesional de **Leandro Gonzalez** enfocado en desarrollo **Web**, **Software a medida** y **Aplicaciones Móviles & PC**, con 4 años de experiencia freelance desde La Rioja, Argentina.
+Portfolio web interactivo de **Leandro Gonzalez**, desarrollador Full-Stack enfocado en **desarrollo web, software a medida y aplicaciones móviles & PC** (La Rioja, Argentina). Combina ingeniería frontend moderna con una estética táctil inspirada en imprenta y papelería creativa (**LG Print Studio**).
 
-## Stack técnico
+## Características principales
 
-- **Framework:** Next.js 16 (App Router) + React 19 + TypeScript
-- **Estilos:** Tailwind CSS v4
-- **Gráficos & Animación:** Three.js / React Three Fiber, GSAP, Motion, Lenis
-- **Testing:** Vitest
+- **Intro "Sticker Peel" interactiva:** pantalla de entrada con shader WebGL personalizado que se despega al arrastrar o tocar.
+- **Hero 3D / 2.5D adaptativo:** escultura interactiva del logo **LG** en React Three Fiber para desktop y variante optimizada 2.5D para mobile, con fallback automático sin WebGL y respeto por `prefers-reduced-motion`.
+- **Proyectos con ficha detallada:** filtrado por categoría (`Web`, `Software`, `Mobile & PC`) y vista expandida con métricas, reto, solución y enlaces (*La Tercera*, *Mecánica Maxi*, *PulgApp*).
+- **Microinteracciones y navegación fluida:** scroll suave con Lenis, transiciones con GSAP y Motion, cursor de estudio, dock flotante y stickers coleccionables interactivos.
+- **Listo para producción:** tipado estricto con TypeScript, metadatos Open Graph, `robots.ts`, `sitemap.ts` y tests unitarios con Vitest.
 
-## Scripts disponibles
+## Stack tecnológico
+
+| Área | Tecnologías |
+| :--- | :--- |
+| **Core** | Next.js 16 (App Router), React 19, TypeScript |
+| **Estilos & UI** | Tailwind CSS v4, Lucide React |
+| **3D & Animación** | Three.js, React Three Fiber, Drei, GSAP, Motion, Lenis |
+| **Testing** | Vitest |
+
+## Inicio rápido
 
 ```bash
-npm run dev        # Inicia el servidor de desarrollo en http://localhost:3000
-npm run build      # Genera el build de producción
-npm run start      # Sirve el build de producción
-npm run typecheck  # Verificación de tipos con TypeScript (tsc --noEmit)
-npm run lint       # Verificación estática de tipos (tsc --noEmit)
-npm run test       # Ejecuta la suite de pruebas con Vitest
+git clone https://github.com/Leandro96JG/LG.git
+cd LG
+npm install
+npm run dev
 ```
 
-## Variables de entorno
+Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
-Configura la URL pública del sitio para `metadataBase`, `robots.txt` y `sitemap.xml`:
+### Scripts disponibles
+
+```bash
+npm run dev        # Servidor de desarrollo (Turbopack)
+npm run build      # Build de producción
+npm run start      # Sirve el build de producción
+npm run typecheck  # Verificación de tipos (tsc --noEmit)
+npm run test       # Suite de tests unitarios (Vitest)
+```
+
+## Variables de entorno y despliegue
+
+Configura la URL pública del sitio (usada en `metadataBase`, `robots.txt` y `sitemap.xml`):
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://leandro-gonzalez.vercel.app
 ```
 
-Si no se define, el proyecto utiliza `https://leandro-gonzalez.vercel.app` como valor por defecto.
+El proyecto está listo para desplegarse en **Vercel** conectando este repositorio con el preset por defecto de **Next.js**.
 
-## Inicializar Git y subir a GitHub
+## Contacto
 
-> Nota: mantener `AGENTS.md` versionado en el repositorio según las reglas del proyecto.
-
-```bash
-git init
-git add .
-git commit -m "feat: portfolio web, software y apps móviles listo para producción"
-git branch -M main
-git remote add origin https://github.com/<tu-usuario>/<tu-repo>.git
-git push -u origin main
-```
-
-## Despliegue en Vercel
-
-1. Ingresa a [Vercel](https://vercel.com) e importa el repositorio desde GitHub (**Add New... > Project**).
-2. Deja el framework preset en **Next.js** (comandos por defecto `npm run build`).
-3. En **Environment Variables**, agrega `NEXT_PUBLIC_SITE_URL` con tu dominio final (por ejemplo, `https://tu-dominio.vercel.app`).
-4. Haz clic en **Deploy**. Cada push posterior a `main` generará un nuevo despliegue automático.
+- **GitHub:** [@Leandro96JG](https://github.com/Leandro96JG)
+- **LinkedIn:** [Leandro Gonzalez](https://www.linkedin.com/in/leandro-gonzalez-8415a22b3/)
