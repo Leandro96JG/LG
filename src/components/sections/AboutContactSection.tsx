@@ -1,25 +1,14 @@
 'use client';
 
-import {
-  Check,
-  Copy,
-  Github,
-  Instagram,
-  Linkedin,
-  Mail,
-  MessageCircle,
-} from 'lucide-react';
+import { Check, Copy, Mail } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { LGPrintStudioLockup } from '@/components/brand/LGLogoMark';
 import { RegistrationMark } from '@/components/brand/RegistrationMark';
 import { useSmoothScroll } from '@/components/chrome/SmoothScrollProvider';
 import { PeelButton } from '@/components/ui/PeelButton';
-import {
-  PORTFOLIO_DATA,
-  type CollectibleStickerSpec,
-  type ContactLink,
-} from '@/data/portfolio';
+import { SocialContactLinks } from '@/components/ui/SocialContactLinks';
+import { PORTFOLIO_DATA, type CollectibleStickerSpec } from '@/data/portfolio';
 
 const RESPONSIVE_STICKER_OFFSETS: Record<
   CollectibleStickerSpec['kind'],
@@ -78,19 +67,6 @@ function StickerFace({ kind }: { kind: CollectibleStickerSpec['kind'] }) {
   }
 }
 
-function ContactIcon({ id }: { id: ContactLink['id'] }) {
-  switch (id) {
-    case 'whatsapp':
-      return <MessageCircle className="w-5 h-5 text-orange shrink-0" />;
-    case 'github':
-      return <Github className="w-5 h-5 text-ink shrink-0" />;
-    case 'linkedin':
-      return <Linkedin className="w-5 h-5 text-ink shrink-0" />;
-    case 'instagram':
-      return <Instagram className="w-5 h-5 text-orange shrink-0" />;
-  }
-}
-
 export function AboutContactSection() {
   const boardRef = useRef<HTMLDivElement>(null);
   const { scrollTo } = useSmoothScroll();
@@ -117,11 +93,6 @@ export function AboutContactSection() {
     } catch {
       window.location.href = `mailto:${address}`;
     }
-  };
-
-  const handleOpenWhatsApp = () => {
-    const { country, area, number } = PORTFOLIO_DATA.profile.whatsappParts;
-    window.open(`https://wa.me/${country}${area}${number}`, '_blank', 'noopener,noreferrer');
   };
 
   const bringToFront = (id: string) => {
@@ -202,54 +173,7 @@ export function AboutContactSection() {
             </div>
 
             {/* Clean Icon + Title Redirect Cards (No personal handles or phone numbers exposed) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-              {PORTFOLIO_DATA.contactLinks.map((link) => {
-                if (link.id === 'whatsapp') {
-                  return (
-                    <button
-                      key={link.id}
-                      type="button"
-                      onClick={handleOpenWhatsApp}
-                      data-cursor="pointer"
-                      aria-label="Contactar por WhatsApp"
-                      className="group rounded-xl bg-vinyl border border-diecut px-3.5 py-3.5 hover:border-ink transition-all hover:-translate-y-0.5 text-left"
-                    >
-                      <div className="flex items-center justify-between">
-                        <ContactIcon id={link.id} />
-                        <span className="text-orange font-mono text-xs group-hover:translate-x-0.5 transition-transform">
-                          ↗
-                        </span>
-                      </div>
-                      <div className="font-sans text-sm font-semibold text-ink mt-2.5">
-                        {link.label}
-                      </div>
-                    </button>
-                  );
-                }
-
-                return (
-                  <a
-                    key={link.id}
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-cursor="pointer"
-                    aria-label={`Abrir ${link.label}`}
-                    className="group rounded-xl bg-vinyl border border-diecut px-3.5 py-3.5 hover:border-ink transition-all hover:-translate-y-0.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <ContactIcon id={link.id} />
-                      <span className="text-orange font-mono text-xs group-hover:translate-x-0.5 transition-transform">
-                        ↗
-                      </span>
-                    </div>
-                    <div className="font-sans text-sm font-semibold text-ink mt-2.5">
-                      {link.label}
-                    </div>
-                  </a>
-                );
-              })}
-            </div>
+            <SocialContactLinks variant="cards" />
           </div>
         </div>
 

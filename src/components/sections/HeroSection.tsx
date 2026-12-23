@@ -6,6 +6,7 @@ import { RegistrationMark } from '@/components/brand/RegistrationMark';
 import { HeroDesktopBackdrop, HeroVinylScene } from '@/components/canvas/HeroVinylScene';
 import { useSmoothScroll } from '@/components/chrome/SmoothScrollProvider';
 import { PeelButton } from '@/components/ui/PeelButton';
+import { SocialContactLinks } from '@/components/ui/SocialContactLinks';
 import { PORTFOLIO_DATA } from '@/data/portfolio';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
@@ -209,15 +210,19 @@ export function HeroSection({ readyToAnimate }: HeroSectionProps) {
               {PORTFOLIO_DATA.profile.bioLead}
             </p>
 
-            <div className="pt-1 sm:pt-2 flex flex-wrap items-center gap-3 sm:gap-4 lg:pointer-events-auto">
-              <PeelButton onClick={() => scrollTo('#proyectos')} variant="orange">
-                Ver Proyectos ↗
-              </PeelButton>
-              <span className="hidden lg:inline-flex">
-                <PeelButton onClick={() => scrollTo('#contacto')} variant="vinyl">
-                  Contáctame
+            <div className="pt-1 sm:pt-2 space-y-3.5 lg:pointer-events-auto">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <PeelButton onClick={() => scrollTo('#proyectos')} variant="orange">
+                  Ver Proyectos ↗
                 </PeelButton>
-              </span>
+                <span className="hidden lg:inline-flex">
+                  <PeelButton onClick={() => scrollTo('#contacto')} variant="vinyl">
+                    Contáctame
+                  </PeelButton>
+                </span>
+              </div>
+
+              <SocialContactLinks variant="compact" />
             </div>
           </div>
         </div>
@@ -227,7 +232,7 @@ export function HeroSection({ readyToAnimate }: HeroSectionProps) {
           type="button"
           onClick={() => scrollTo('#proyectos')}
           data-cursor="pointer"
-          className="hidden lg:inline-flex items-center gap-2.5 self-start mt-8 font-mono text-[11px] tracking-[0.16em] text-guide hover:text-ink transition-colors lg:pointer-events-auto"
+          className="hidden lg:inline-flex items-center gap-2.5 self-start mt-6 font-mono text-[11px] tracking-[0.16em] text-guide hover:text-ink transition-colors lg:pointer-events-auto"
         >
           <RegistrationMark className="w-4 h-4 text-orange animate-spin [animation-duration:18s]" />
           <span>SCROLL PARA EXPLORAR</span>

@@ -93,7 +93,7 @@ export const PORTFOLIO_DATA: PortfolioData = {
     thesisLine2Prefix: 'y Apps listas para ',
     thesisLine2Accent: 'producción.',
     bioLead:
-      'Soy Desarrollador de Páginas Web, Software y Apps para celular con 4 años de experiencia como Freelance. Además cuento con un emprendimiento de papelería creativa donde uní la programación y el diseño para trabajar de forma eficiente y eficaz.',
+      'Soy Desarrollador de Páginas Web, Software y Apps Móviles con 4 años de experiencia como Freelance. Además cuento con un emprendimiento de papelería creativa donde uní la programación y el diseño para trabajar de forma eficiente y eficaz.',
     bioBody:
       'Diseño y construyo productos digitales completos de punta a punta: plataformas e-commerce con pasarelas de pago, sistemas administrativos a medida con firma digital, aplicaciones móviles y software de escritorio. Priorizo la arquitectura limpia, la seguridad en servidor y la velocidad real en cada proyecto.',
     studioNote: 'Integrando ingeniería de software con procesos productivos y diseño aplicado.',
